@@ -142,6 +142,16 @@ type Paragraph interface {
 	// InsertRunAt inserts a new empty run at the given index and returns it.
 	// Index must be in [0, len(Runs())].
 	InsertRunAt(index int) (Run, error)
+
+	// GetParaId returns the w:paraId attribute value of the paragraph's underlying
+	// XML element. Returns "" if the paragraph has no paraId (e.g., newly created
+	// paragraphs that have never been saved and reopened by Word).
+	GetParaId() string
+
+	// GetStyleID returns the style ID applied to this paragraph via
+	// <w:pStyle w:val="..."/>. Returns "" if no explicit style is set,
+	// meaning the document default style applies.
+	GetStyleID() string
 }
 
 // ParagraphBorders represents borders for a paragraph.

@@ -166,6 +166,12 @@ func hydrateParagraph(doc domain.Document, elem *Element, ctx *reconstructContex
 		return errors.Wrap(err, opHydrateParagraph)
 	}
 
+	if id, ok := getAttr(elem, "paraId"); ok && id != "" {
+		if setter, ok := para.(interface{ SetParaId(string) }); ok {
+			setter.SetParaId(id)
+		}
+	}
+
 	return populateParagraph(para, elem, ctx)
 }
 

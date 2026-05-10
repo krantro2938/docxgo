@@ -63,6 +63,7 @@ type paragraph struct {
 	bookmarkID    string // ID for bookmark (if this paragraph needs one for TOC)
 	bookmarkName  string // Name for bookmark (e.g., "_Toc123456")
 	mediaManager  *manager.MediaManager
+	paraId        string // w:paraId attribute value, set during reconstruction
 }
 
 // NewParagraph creates a new Paragraph.
@@ -367,6 +368,21 @@ func (p *paragraph) SetStyle(styleName string) error {
 // This is an internal method used by the serializer.
 func (p *paragraph) StyleName() string {
 	return p.styleName
+}
+
+// GetParaId returns the w:paraId attribute value, or "" if absent.
+func (p *paragraph) GetParaId() string {
+	return p.paraId
+}
+
+// GetStyleID returns the style ID applied to this paragraph, or "" if none.
+func (p *paragraph) GetStyleID() string {
+	return p.styleName
+}
+
+// SetParaId records the w:paraId attribute value (called from reader during reconstruction).
+func (p *paragraph) SetParaId(id string) {
+	p.paraId = id
 }
 
 // SetBookmark sets a bookmark for this paragraph (used for TOC).
