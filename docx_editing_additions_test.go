@@ -148,19 +148,23 @@ func TestGetDocumentDefaults(t *testing.T) {
 		t.Fatalf("GetDocumentDefaults: %v", err)
 	}
 
-	if defaults.FontFamily != "Calibri" {
-		t.Errorf("FontFamily: got %q, want %q", defaults.FontFamily, "Calibri")
+	// Font — raw half-points; w:sz val="24" → FontSize=24 (= 12 pt)
+	if defaults.FontASCII != "Calibri" {
+		t.Errorf("FontASCII: got %q, want %q", defaults.FontASCII, "Calibri")
 	}
-	if defaults.FontSizePt != 12.0 { // w:sz val="24" ÷ 2
-		t.Errorf("FontSizePt: got %v, want 12.0", defaults.FontSizePt)
+	if defaults.FontHAnsi != "Calibri" {
+		t.Errorf("FontHAnsi: got %q, want %q", defaults.FontHAnsi, "Calibri")
 	}
-	if defaults.SpacingAfterPt != 8.0 { // w:after="160" ÷ 20
-		t.Errorf("SpacingAfterPt: got %v, want 8.0", defaults.SpacingAfterPt)
+	if defaults.FontSize != 24 {
+		t.Errorf("FontSize: got %d, want 24 (= 12 pt in half-points)", defaults.FontSize)
 	}
-	// w:line="276" ÷ 240 = 1.15
-	wantLineSpacing := float64(276) / 240
-	if defaults.LineSpacing != wantLineSpacing {
-		t.Errorf("LineSpacing: got %v, want %v", defaults.LineSpacing, wantLineSpacing)
+	// Spacing — raw twips; w:after="160" → SpacingAfter=160 (= 8 pt)
+	if defaults.SpacingAfter != 160 {
+		t.Errorf("SpacingAfter: got %d, want 160 twips", defaults.SpacingAfter)
+	}
+	// Line spacing — raw OOXML value; w:line="276" → LineSpacing=276 (≈ 1.15×)
+	if defaults.LineSpacing != 276 {
+		t.Errorf("LineSpacing: got %d, want 276", defaults.LineSpacing)
 	}
 }
 

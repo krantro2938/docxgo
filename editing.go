@@ -36,12 +36,34 @@ import (
 )
 
 // DocDefaults holds the document-wide base formatting defaults read from
-// word/styles.xml (<w:docDefaults>). Fields are zero if absent in the XML.
+// word/styles.xml (<w:docDefaults>). Fields are zero/empty/false when absent.
+//
+// Integer units match the rest of the library:
+//   - font size in half-points (24 = 12 pt) — same as Run.SetSize
+//   - spacing/indent in twips (160 = 8 pt) — same as Paragraph.SetSpacingAfter / SetIndent
+//   - line spacing as raw OOXML line value (240 = single) — same as LineSpacing.Value
 type DocDefaults struct {
-	FontFamily     string  // w:rPrDefault/w:rPr/w:rFonts @w:ascii
-	FontSizePt     float64 // w:rPrDefault/w:rPr/w:sz @w:val ÷ 2
-	LineSpacing    float64 // w:pPrDefault/w:pPr/w:spacing @w:line ÷ 240
-	SpacingAfterPt float64 // w:pPrDefault/w:pPr/w:spacing @w:after ÷ 20
+	// Run property defaults (w:rPrDefault/w:rPr)
+	FontASCII    string // w:rFonts @w:ascii
+	FontHAnsi    string // w:rFonts @w:hAnsi
+	FontEastAsia string // w:rFonts @w:eastAsia
+	FontCS       string // w:rFonts @w:cs
+	FontSize     int    // w:sz   @w:val  (half-points; 24 = 12 pt)
+	FontSizeCS   int    // w:szCs @w:val  (half-points)
+	Bold         bool   // w:b is present and not explicitly disabled
+	Italic       bool   // w:i is present and not explicitly disabled
+	Strike       bool   // w:strike is present and not explicitly disabled
+	Color        string // w:color @w:val (hex string, e.g. "FF0000"; "auto" → "")
+	Language     string // w:lang @w:val  (e.g. "en-US")
+
+	// Paragraph property defaults (w:pPrDefault/w:pPr)
+	SpacingBefore   int // w:spacing @w:before   (twips)
+	SpacingAfter    int // w:spacing @w:after    (twips)
+	LineSpacing     int // w:spacing @w:line     (raw; 240 = single)
+	IndentLeft      int // w:ind @w:left         (twips)
+	IndentRight     int // w:ind @w:right        (twips)
+	IndentFirstLine int // w:ind @w:firstLine    (twips)
+	IndentHanging   int // w:ind @w:hanging      (twips)
 }
 
 // StyleDefinition describes a new paragraph style to add to the document.
@@ -147,53 +169,107 @@ func parseDocDefaults(data []byte) (DocDefaults, error) {
 			stack = append(stack, t.Name.Local)
 			n := len(stack)
 
-			// w:rFonts inside w:docDefaults/w:rPrDefault/w:rPr
-			if n >= 4 &&
-				stack[n-1] == "rFonts" && stack[n-2] == "rPr" &&
-				stack[n-3] == "rPrDefault" && stack[n-4] == "docDefaults" {
-				ascii, hAnsi := "", ""
+			// All run-property elements live inside docDefaults/rPrDefault/rPr.
+			inRPr := n >= 4 &&
+				stack[n-2] == "rPr" && stack[n-3] == "rPrDefault" && stack[n-4] == "docDefaults"
+
+			// All paragraph-property elements live inside docDefaults/pPrDefault/pPr.
+			inPPr := n >= 4 &&
+				stack[n-2] == "pPr" && stack[n-3] == "pPrDefault" && stack[n-4] == "docDefaults"
+
+			local := stack[n-1]
+
+			switch {
+			// ── run property elements ─────────────────────────────────────────
+
+			case inRPr && local == "rFonts":
 				for _, a := range t.Attr {
 					switch a.Name.Local {
 					case "ascii":
-						ascii = a.Value
+						result.FontASCII = a.Value
 					case "hAnsi":
-						hAnsi = a.Value
+						result.FontHAnsi = a.Value
+					case "eastAsia":
+						result.FontEastAsia = a.Value
+					case "cs":
+						result.FontCS = a.Value
 					}
 				}
-				if ascii != "" {
-					result.FontFamily = ascii
-				} else if hAnsi != "" {
-					result.FontFamily = hAnsi
-				}
-			}
 
-			// w:sz inside w:docDefaults/w:rPrDefault/w:rPr
-			if n >= 4 &&
-				stack[n-1] == "sz" && stack[n-2] == "rPr" &&
-				stack[n-3] == "rPrDefault" && stack[n-4] == "docDefaults" {
+			case inRPr && local == "sz":
 				for _, a := range t.Attr {
 					if a.Name.Local == "val" {
 						if v, e := strconv.Atoi(a.Value); e == nil && v > 0 {
-							result.FontSizePt = float64(v) / 2
+							result.FontSize = v
 						}
 					}
 				}
-			}
 
-			// w:spacing inside w:docDefaults/w:pPrDefault/w:pPr
-			if n >= 4 &&
-				stack[n-1] == "spacing" && stack[n-2] == "pPr" &&
-				stack[n-3] == "pPrDefault" && stack[n-4] == "docDefaults" {
+			case inRPr && local == "szCs":
 				for _, a := range t.Attr {
+					if a.Name.Local == "val" {
+						if v, e := strconv.Atoi(a.Value); e == nil && v > 0 {
+							result.FontSizeCS = v
+						}
+					}
+				}
+
+			case inRPr && local == "b":
+				result.Bold = onOffAttr(t.Attr)
+
+			case inRPr && local == "i":
+				result.Italic = onOffAttr(t.Attr)
+
+			case inRPr && local == "strike":
+				result.Strike = onOffAttr(t.Attr)
+
+			case inRPr && local == "color":
+				for _, a := range t.Attr {
+					if a.Name.Local == "val" && a.Value != "auto" {
+						result.Color = a.Value
+					}
+				}
+
+			case inRPr && local == "lang":
+				for _, a := range t.Attr {
+					if a.Name.Local == "val" {
+						result.Language = a.Value
+					}
+				}
+
+			// ── paragraph property elements ───────────────────────────────────
+
+			case inPPr && local == "spacing":
+				for _, a := range t.Attr {
+					v, e := strconv.Atoi(a.Value)
+					if e != nil || v < 0 {
+						continue
+					}
 					switch a.Name.Local {
-					case "line":
-						if v, e := strconv.Atoi(a.Value); e == nil && v > 0 {
-							result.LineSpacing = float64(v) / 240
-						}
+					case "before":
+						result.SpacingBefore = v
 					case "after":
-						if v, e := strconv.Atoi(a.Value); e == nil && v > 0 {
-							result.SpacingAfterPt = float64(v) / 20
-						}
+						result.SpacingAfter = v
+					case "line":
+						result.LineSpacing = v
+					}
+				}
+
+			case inPPr && local == "ind":
+				for _, a := range t.Attr {
+					v, e := strconv.Atoi(a.Value)
+					if e != nil {
+						continue
+					}
+					switch a.Name.Local {
+					case "left":
+						result.IndentLeft = v
+					case "right":
+						result.IndentRight = v
+					case "firstLine":
+						result.IndentFirstLine = v
+					case "hanging":
+						result.IndentHanging = v
 					}
 				}
 			}
@@ -205,6 +281,22 @@ func parseDocDefaults(data []byte) (DocDefaults, error) {
 		}
 	}
 	return result, nil
+}
+
+// onOffAttr interprets an OOXML on/off element's w:val attribute.
+// Absence of the attribute, or values "1"/"true"/"on", mean true.
+// "0"/"false"/"off" means false.
+func onOffAttr(attrs []xml.Attr) bool {
+	for _, a := range attrs {
+		if a.Name.Local == "val" {
+			switch a.Value {
+			case "0", "false", "off":
+				return false
+			}
+			return true
+		}
+	}
+	return true // element present without w:val → enabled
 }
 
 // styleIDExists reports whether a style with the given ID already exists in
