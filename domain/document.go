@@ -107,6 +107,14 @@ type Document interface {
 	// Creates a new paragraph with a page break run.
 	AddPageBreak() error
 
+	// InsertParagraphAfter inserts a new empty paragraph immediately after target
+	// in document order. target must belong to this document.
+	InsertParagraphAfter(target Paragraph) (Paragraph, error)
+
+	// FindParagraphByParaId returns the paragraph whose w:paraId matches id.
+	// The second return value is false when no match is found.
+	FindParagraphByParaId(id string) (Paragraph, bool)
+
 	// StyleManager returns the style manager for this document.
 	// Use this to query, add, or modify document styles.
 	StyleManager() StyleManager

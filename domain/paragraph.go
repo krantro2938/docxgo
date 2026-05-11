@@ -143,10 +143,13 @@ type Paragraph interface {
 	// Index must be in [0, len(Runs())].
 	InsertRunAt(index int) (Run, error)
 
-	// GetParaId returns the w:paraId attribute value of the paragraph's underlying
-	// XML element. Returns "" if the paragraph has no paraId (e.g., newly created
-	// paragraphs that have never been saved and reopened by Word).
+	// GetParaId returns the w:paraId attribute value of the paragraph.
+	// New paragraphs receive an auto-generated 8-character hex ID on creation.
 	GetParaId() string
+
+	// SetParaId overrides the paragraph's w:paraId attribute.
+	// The id must be a non-empty string; 8-character uppercase hex is the OOXML convention.
+	SetParaId(id string) error
 
 	// GetStyleID returns the style ID applied to this paragraph via
 	// <w:pStyle w:val="..."/>. Returns "" if no explicit style is set,

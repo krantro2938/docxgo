@@ -41,6 +41,7 @@ type IDGenerator interface {
 	NextParagraphID() string
 	NextRunID() string
 	NextImageID() string
+	NextParaId() string
 	GenerateID(prefix string) string
 }
 
@@ -70,6 +71,7 @@ type paragraph struct {
 func NewParagraph(id string, idGen IDGenerator, relManager *manager.RelationshipManager, mediaManager *manager.MediaManager) domain.Paragraph {
 	return &paragraph{
 		id:            id,
+		paraId:        idGen.NextParaId(),
 		runs:          make([]domain.Run, 0, constants.DefaultRunCapacity),
 		fields:        make([]domain.Field, 0, 4),
 		images:        make([]domain.Image, 0, 4),
@@ -380,9 +382,13 @@ func (p *paragraph) GetStyleID() string {
 	return p.styleName
 }
 
-// SetParaId records the w:paraId attribute value (called from reader during reconstruction).
-func (p *paragraph) SetParaId(id string) {
+// SetParaId sets the w:paraId attribute value.
+func (p *paragraph) SetParaId(id string) error {
+	if id == "" {
+		return errors.InvalidArgument("Paragraph.SetParaId", "id", id, "paraId cannot be empty")
+	}
 	p.paraId = id
+	return nil
 }
 
 // SetBookmark sets a bookmark for this paragraph (used for TOC).

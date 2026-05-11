@@ -206,19 +206,65 @@ func (d *document) AddSectionWithBreak(breakType domain.SectionBreakType) (domai
 
 // AddPageBreak adds a page break to the document.
 func (d *document) AddPageBreak() error {
-	// Create a new paragraph
 	para, err := d.AddParagraph()
 	if err != nil {
 		return err
 	}
-
-	// Add a run with a page break
 	run, err := para.AddRun()
 	if err != nil {
 		return err
 	}
-
 	return run.AddBreak(domain.BreakTypePage)
+}
+
+// InsertParagraphAfter inserts a new empty paragraph immediately after target.
+func (d *document) InsertParagraphAfter(target domain.Paragraph) (domain.Paragraph, error) {
+	blockIdx := -1
+	for i, b := range d.blocks {
+		if b.Paragraph == target {
+			blockIdx = i
+			break
+		}
+	}
+	if blockIdx == -1 {
+		return nil, errors.InvalidArgument("Document.InsertParagraphAfter", "target",
+			target, "paragraph not found in document")
+	}
+
+	if _, err := d.ensureActiveSection(); err != nil {
+		return nil, err
+	}
+
+	id := d.idGen.NextParagraphID()
+	para := NewParagraph(id, d.idGen, d.relManager, d.mediaManager)
+
+	// Splice into d.blocks at blockIdx+1
+	d.blocks = append(d.blocks, domain.Block{})
+	copy(d.blocks[blockIdx+2:], d.blocks[blockIdx+1:])
+	d.blocks[blockIdx+1] = domain.Block{Paragraph: para}
+
+	// Count paragraphs in d.blocks[0..blockIdx] (inclusive) to find insert position in d.paragraphs
+	paraPos := 0
+	for i := 0; i <= blockIdx; i++ {
+		if d.blocks[i].Paragraph != nil {
+			paraPos++
+		}
+	}
+	d.paragraphs = append(d.paragraphs, nil)
+	copy(d.paragraphs[paraPos+1:], d.paragraphs[paraPos:])
+	d.paragraphs[paraPos] = para
+
+	return para, nil
+}
+
+// FindParagraphByParaId returns the paragraph whose w:paraId matches id.
+func (d *document) FindParagraphByParaId(id string) (domain.Paragraph, bool) {
+	for _, para := range d.paragraphs {
+		if para.GetParaId() == id {
+			return para, true
+		}
+	}
+	return nil, false
 }
 
 // DefaultSection returns the default (first) section of the document.

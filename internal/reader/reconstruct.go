@@ -167,8 +167,8 @@ func hydrateParagraph(doc domain.Document, elem *Element, ctx *reconstructContex
 	}
 
 	if id, ok := getAttr(elem, "paraId"); ok && id != "" {
-		if setter, ok := para.(interface{ SetParaId(string) }); ok {
-			setter.SetParaId(id)
+		if setter, ok := para.(interface{ SetParaId(string) error }); ok {
+			_ = setter.SetParaId(id)
 		}
 	}
 

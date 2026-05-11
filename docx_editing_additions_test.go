@@ -109,9 +109,9 @@ func TestGetParaId(t *testing.T) {
 		t.Errorf("GetParaId (with paraId): got %q, want %q", got, "AABBCCDD")
 	}
 
-	// Second paragraph has no w:paraId
-	if got := paras[1].GetParaId(); got != "" {
-		t.Errorf("GetParaId (no paraId): got %q, want empty string", got)
+	// Second paragraph has no w:paraId in the XML, but gets an auto-generated one on creation.
+	if got := paras[1].GetParaId(); got == "" {
+		t.Errorf("GetParaId (no paraId in XML): expected auto-generated id, got empty string")
 	}
 }
 

@@ -27,7 +27,10 @@ SOFTWARE.
 package manager
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
+	"strings"
 	"sync/atomic"
 
 	"github.com/mmonterroca/docxgo/v2/pkg/constants"
@@ -48,6 +51,7 @@ type IDGenerator struct {
 	commentCounter   atomic.Uint64
 	footnoteCounter  atomic.Uint64
 	endnoteCounter   atomic.Uint64
+	paraIdCounter    atomic.Uint64
 }
 
 // NewIDGenerator creates a new ID generator.
@@ -127,6 +131,19 @@ func (g *IDGenerator) NextEndnoteID() string {
 	return fmt.Sprintf("%s%d", constants.IDPrefixEndnote, id)
 }
 
+// NextParaId generates a random w:paraId value as an 8-character uppercase hex string.
+// Random generation avoids collisions when combining documents or inserting into existing ones.
+func (g *IDGenerator) NextParaId() string {
+	var b [4]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		// crypto/rand failure is essentially impossible on any supported OS,
+		// but fall back to the counter so we never return an empty id.
+		id := g.paraIdCounter.Add(1)
+		return fmt.Sprintf("%08X", id)
+	}
+	return strings.ToUpper(hex.EncodeToString(b[:]))
+}
+
 // GenerateID generates an ID with a custom prefix.
 // This is a generic method for any element type.
 func (g *IDGenerator) GenerateID(prefix string) string {
@@ -150,6 +167,7 @@ func (g *IDGenerator) Reset() {
 	g.commentCounter.Store(0)
 	g.footnoteCounter.Store(0)
 	g.endnoteCounter.Store(0)
+	g.paraIdCounter.Store(0)
 }
 
 // EnsureRelCounterAtLeast ensures the relationship counter is at least the provided value.
